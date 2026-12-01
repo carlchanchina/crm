@@ -14,5 +14,7 @@ describe('navigationItems', () => {
     expect(mobileRoutes).not.toContain('Dashboard')
     expect(mobileRoutes).not.toContain('Calendar')
     expect(mobileRoutes).toContain('Leads')
+    expect(mobileRoutes).toContain('Call Logs')
+    expect(mobileRoutes).toContain('VisitRecords')
   })
 })
