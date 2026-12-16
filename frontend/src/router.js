@@ -18,7 +18,27 @@ function getSetupRedirect(to) {
   return needsSetup() ? { name: 'Setup' } : null
 }
 
+// Generic L2 extension slots (GOV-ADR-005): an L3 app registers sidebar/command
+// entries and routes at runtime via window.crm_extensions = { navigation, routes }.
+// A route with `url` leaves the CRM SPA through a full page load.
+const extensionRoutes = (window.crm_extensions?.routes || [])
+  .filter(({ name, path }) => name && path)
+  .map(({ name, path, url, component, meta }) =>
+    url
+      ? {
+          path,
+          name,
+          component: { render: () => null },
+          beforeEnter: () => {
+            window.location.assign(url)
+            return false
+          },
+        }
+      : { path, name, component, meta: { viewKey: name, ...meta } },
+  )
+
 const routes = [
+  ...extensionRoutes,
   {
     path: '/',
     name: 'Home',
@@ -99,13 +119,6 @@ const routes = [
     path: '/call-logs/view/:viewType?',
     name: 'Call Logs',
     component: () => import('@/pages/CallLogs.vue'),
-  },
-  {
-    path: '/visit-records',
-    name: 'VisitRecords',
-    component: () => import('@/pages/VisitRecords.vue'),
-    // filter changes rewrite the query on this same page, so keep it mounted
-    meta: { viewKey: 'VisitRecords' },
   },
   {
     alias: '/data-import',
