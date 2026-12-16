@@ -1,27 +1,26 @@
 upstream: frappe/crm
 base_tag: v16.7.0
-release: wekona-v16.7.0-1
+# Next release tag on this baseline; cut it on the final HEAD after merge (the
+# range below then includes this PATCHES.yaml commit as well).
+release: wekona-v16.7.0-2
 patches:
-  - id: visit-records-page
+  - id: spa-extension-slots
     # Release-tag range, so the manifest does not need to name its own commit.
-    # The tag is created on the final HEAD and includes the PATCHES.yaml commit.
-    commits: v16.7.0..wekona-v16.7.0-1
+    commits: v16.7.0..wekona-v16.7.0-2
     files:
       - frontend/src/components/CommandPalette/useCRMCommands.js
-      - frontend/src/pages/VisitRecords.vue
       - frontend/src/router.js
       - frontend/src/utils/navigation.js
-      - frontend/src/utils/visitRecords.js
       - frontend/tests/unit/navigation.test.js
-      - frontend/tests/unit/visitRecords.test.js
-      - frontend/tests/unit/visitRecordsRoute.test.js
-    why: CRM SPA 没有页面/侧栏注入点，拜访记录页只能以补丁形式进入 SPA
+    why: CRM SPA 没有侧栏/命令面板与外部路由注入点，用通用 window.crm_extensions 插槽承接 L3（wekona_crm）业务页；原 visit-records-page 业务页（VisitRecords.vue、visitRecords.js 及其专属单测）已按 GOV-ADR-005 迁出公开 fork
+    regression_tests:
+      - frontend/tests/unit/navigation.test.js
     upstream_pr: null
-    remove_when: 官方提供可配置的侧栏与路由扩展点
+    remove_when: 官方提供可配置的侧栏与路由扩展点（或 window.crm_extensions 插槽被上游等价机制取代）
   - id: ci-wekona-v16-base-branches
     # Wekona v16 base branches do not exist upstream, so CI must use the v16
     # matrix and clone the base from the repository running the workflow.
-    commits: v16.7.0..wekona-v16.7.0-1
+    commits: v16.7.0..wekona-v16.7.0-2
     files:
       - .github/workflows/server-tests.yml
       - .github/workflows/migration-test.yml

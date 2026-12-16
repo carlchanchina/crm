@@ -3,8 +3,8 @@ import DealsIcon from '@/components/Icons/DealsIcon.vue'
 import LeadsIcon from '@/components/Icons/LeadsIcon.vue'
 import NoteIcon from '@/components/Icons/NoteIcon.vue'
 import OrganizationsIcon from '@/components/Icons/OrganizationsIcon.vue'
+import PhoneIcon from '@/components/Icons/PhoneIcon.vue'
 import TaskIcon from '@/components/Icons/TaskIcon.vue'
-import LucideClipboardList from '~icons/lucide/clipboard-list'
 import LucideHouse from '~icons/lucide/house'
 import LucideLayoutDashboard from '~icons/lucide/layout-dashboard'
 import router from '@/router'
@@ -23,18 +23,20 @@ export const navigationItems = [
   { label: 'Organizations', icon: OrganizationsIcon, route: 'Organizations' },
   { label: 'Notes', icon: NoteIcon, route: 'Notes' },
   { label: 'Tasks', icon: TaskIcon, route: 'Tasks' },
-  // Visits include call rows as one type, so this replaces the former Call Logs
-  // entry; the full Call Logs screens stay at /call-logs, linked from the page.
-  {
-    label: '拜访记录',
-    icon: LucideClipboardList,
-    route: 'VisitRecords',
-    keywords: 'visit visits call call log follow up 拜访 通话',
-  },
+  { label: 'Call Logs', icon: PhoneIcon, route: 'Call Logs' },
 ]
 
+// Generic L2 extension slot (GOV-ADR-005): an L3 app can contribute sidebar
+// entries at runtime via window.crm_extensions.navigation = [{ label, icon,
+// route, keywords }]; each route is registered from window.crm_extensions.routes.
+export function getExtensionNavigationItems() {
+  return (window.crm_extensions?.navigation || []).filter(
+    (item) => item?.label && item?.route,
+  )
+}
+
 export function getNavigationItems({ mobile = false } = {}) {
-  return navigationItems.filter(
+  return [...navigationItems, ...getExtensionNavigationItems()].filter(
     (item) => router.hasRoute(item.route) && (!mobile || !item.desktopOnly),
   )
 }
