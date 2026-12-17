@@ -1,3 +1,4 @@
+import { defineComponent, h } from 'vue'
 import { createRouter, createWebHistory, START_LOCATION } from 'vue-router'
 import { usersStore } from '@/stores/users'
 import { sessionStore } from '@/stores/session'
@@ -20,22 +21,85 @@ function getSetupRedirect(to) {
 
 // Generic L2 extension slots (GOV-ADR-005): an L3 app registers sidebar/command
 // entries and routes at runtime via window.crm_extensions = { navigation, routes }.
-// A route with `url` leaves the CRM SPA through a full page load.
+// A route with a safe same-origin `embedUrl` renders inside the CRM shell (the
+// native sidebar stays put); a route with only `url` leaves the SPA through a
+// full page load; a route with `component` keeps the normal SPA behavior.
+export function isSameOriginEmbedUrl(value) {
+  if (typeof value !== 'string') return false
+  const raw = value.trim()
+  if (!raw || !raw.startsWith('/') || raw.startsWith('//')) return false
+  if (raw.includes('\\')) return false
+  for (let i = 0; i < raw.length; i++) {
+    const code = raw.charCodeAt(i)
+    if (code <= 0x1f || code === 0x7f) return false
+  }
+  try {
+    const origin = window.location?.origin
+    if (!origin) return false
+    return new URL(raw, origin).origin === origin
+  } catch {
+    return false
+  }
+}
+
+function extensionEmbedComponent(src, title) {
+  return defineComponent({
+    name: 'CRMEmbedView',
+    setup() {
+      return () =>
+        h(
+          'div',
+          {
+            class:
+              'flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-surface-base',
+          },
+          [
+            h('iframe', {
+              src,
+              title: title || 'Embedded view',
+              class: 'h-full w-full flex-1 border-0',
+              style: 'display:block;width:100%;height:100%;border:0',
+            }),
+          ],
+        )
+    },
+  })
+}
+
+export function buildExtensionRoute({
+  name,
+  path,
+  url,
+  embedUrl,
+  component,
+  meta,
+} = {}) {
+  const embedSrc = isSameOriginEmbedUrl(embedUrl) ? embedUrl.trim() : ''
+  if (embedSrc) {
+    return {
+      path,
+      name,
+      component: extensionEmbedComponent(embedSrc, name),
+      meta: { viewKey: name, embedUrl: embedSrc, ...meta },
+    }
+  }
+  if (url) {
+    return {
+      path,
+      name,
+      component: { render: () => null },
+      beforeEnter: () => {
+        window.location.assign(url)
+        return false
+      },
+    }
+  }
+  return { path, name, component, meta: { viewKey: name, ...meta } }
+}
+
 const extensionRoutes = (window.crm_extensions?.routes || [])
   .filter(({ name, path }) => name && path)
-  .map(({ name, path, url, component, meta }) =>
-    url
-      ? {
-          path,
-          name,
-          component: { render: () => null },
-          beforeEnter: () => {
-            window.location.assign(url)
-            return false
-          },
-        }
-      : { path, name, component, meta: { viewKey: name, ...meta } },
-  )
+  .map(buildExtensionRoute)
 
 const routes = [
   ...extensionRoutes,
