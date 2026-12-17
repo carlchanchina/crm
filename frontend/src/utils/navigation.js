@@ -63,10 +63,7 @@ export function resolveExtensionIconName(icon) {
 }
 
 export function resolveExtensionIcon(icon) {
-  if (
-    icon &&
-    (typeof icon === 'object' || typeof icon === 'function')
-  ) {
+  if (icon && (typeof icon === 'object' || typeof icon === 'function')) {
     return icon
   }
   return EXTENSION_ICON_MAP[resolveExtensionIconName(icon)]
@@ -81,8 +78,21 @@ export function getExtensionNavigationItems() {
     }))
 }
 
+function getHiddenNavigation() {
+  const configured = window.crm_extensions?.hiddenNavigation
+  if (!Array.isArray(configured)) return []
+  return configured.filter(
+    (entry) => typeof entry === 'string' && entry.trim().length > 0,
+  )
+}
+
 export function getNavigationItems({ mobile = false } = {}) {
+  const hidden = getHiddenNavigation()
   return [...navigationItems, ...getExtensionNavigationItems()].filter(
-    (item) => router.hasRoute(item.route) && (!mobile || !item.desktopOnly),
+    (item) =>
+      router.hasRoute(item.route) &&
+      (!mobile || !item.desktopOnly) &&
+      !hidden.includes(item.route) &&
+      !hidden.includes(item.label),
   )
 }
