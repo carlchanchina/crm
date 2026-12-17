@@ -1,6 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { getNavigationItems, navigationItems } from '@/utils/navigation'
+import { buildExtensionRoute, isSameOriginEmbedUrl } from '@/router'
+import {
+  DEFAULT_EXTENSION_ICON,
+  DEFAULT_EXTENSION_ICON_NAME,
+  EXTENSION_ICON_MAP,
+  getNavigationItems,
+  navigationItems,
+  resolveExtensionIcon,
+  resolveExtensionIconName,
+} from '@/utils/navigation'
 
 describe('navigationItems', () => {
   afterEach(() => {
@@ -49,9 +58,8 @@ describe('navigationItems', () => {
     }
     vi.resetModules()
     const { default: router } = await import('@/router')
-    const { getNavigationItems: getItemsWithExtensions } = await import(
-      '@/utils/navigation'
-    )
+    const nav = await import('@/utils/navigation')
+    const getItemsWithExtensions = nav.getNavigationItems
 
     const route = router
       .getRoutes()
@@ -62,6 +70,154 @@ describe('navigationItems', () => {
     const visit = items.find((item) => item.route === 'WekonaVisits')
     expect(visit?.label).toBe('拜访记录')
     expect(visit?.keywords).toBe('visit visits call 拜访')
+    expect(visit?.icon).toBe(nav.DEFAULT_EXTENSION_ICON)
     expect(items.some((item) => item.route === 'NotRegistered')).toBe(false)
+  })
+})
+
+describe('extension icon resolution', () => {
+  it('maps the built-in Lucide whitelist names', () => {
+    const names = [
+      'clipboard-list',
+      'package',
+      'file-text',
+      'shopping-cart',
+      'receipt',
+      'wallet',
+      'building-2',
+      'layers',
+    ]
+    for (const name of names) {
+      expect(EXTENSION_ICON_MAP[name]).toBeTruthy()
+      expect(resolveExtensionIconName(name)).toBe(name)
+      expect(resolveExtensionIcon(name)).toBe(EXTENSION_ICON_MAP[name])
+    }
+    expect(resolveExtensionIconName(' Package ')).toBe('package')
+  })
+
+  it('falls back to the default Lucide icon for unknown or missing names', () => {
+    expect(DEFAULT_EXTENSION_ICON).toBe(
+      EXTENSION_ICON_MAP[DEFAULT_EXTENSION_ICON_NAME],
+    )
+    for (const icon of ['unknown-icon', '', '   ', undefined, null, 42]) {
+      expect(resolveExtensionIconName(icon)).toBe(DEFAULT_EXTENSION_ICON_NAME)
+      expect(resolveExtensionIcon(icon)).toBe(DEFAULT_EXTENSION_ICON)
+    }
+  })
+
+  it('keeps a component passed directly by an extension unchanged', () => {
+    const CustomIcon = { name: 'CustomIcon', template: '<svg />' }
+    expect(resolveExtensionIcon(CustomIcon)).toBe(CustomIcon)
+    const FunctionalIcon = () => null
+    expect(resolveExtensionIcon(FunctionalIcon)).toBe(FunctionalIcon)
+  })
+
+  it('resolves string icons on extension navigation entries', async () => {
+    window.crm_extensions = {
+      routes: [
+        {
+          name: 'WekonaProducts',
+          path: '/wekona-crm/products',
+          embedUrl: '/wekona-crm/products?embed=1',
+        },
+      ],
+      navigation: [
+        { label: '产品与价格', route: 'WekonaProducts', icon: 'package' },
+      ],
+    }
+    vi.resetModules()
+    const nav = await import('@/utils/navigation')
+    const items = nav.getNavigationItems()
+    const product = items.find((item) => item.route === 'WekonaProducts')
+    expect(product?.icon).toBe(nav.EXTENSION_ICON_MAP.package)
+  })
+})
+
+describe('extension embedUrl', () => {
+  it('accepts same-origin relative paths', () => {
+    expect(isSameOriginEmbedUrl('/wekona-crm/visits')).toBe(true)
+    expect(isSameOriginEmbedUrl('/wekona-crm/visits?embed=1#top')).toBe(true)
+    expect(isSameOriginEmbedUrl('  /wekona-crm/products  ')).toBe(true)
+  })
+
+  it('rejects external URLs, protocol-relative URLs and unsafe schemes', () => {
+    for (const value of [
+      'https://evil.example/x',
+      'http://evil.example/x',
+      '//evil.example/x',
+      'javascript:alert(1)',
+      'data:text/html,<script>alert(1)</script>',
+      '/\\evil.example/x',
+      '/bad\npath',
+      '',
+      '   ',
+      null,
+      undefined,
+      42,
+    ]) {
+      expect(isSameOriginEmbedUrl(value)).toBe(false)
+    }
+  })
+
+  it('renders a safe embedUrl inside the CRM shell instead of redirecting', () => {
+    const route = buildExtensionRoute({
+      name: 'WekonaVisits',
+      path: '/wekona-crm/visits',
+      url: '/wekona-crm/visits',
+      embedUrl: '/wekona-crm/visits?embed=1',
+      meta: { title: 'Visits' },
+    })
+    expect(route.meta).toMatchObject({
+      viewKey: 'WekonaVisits',
+      embedUrl: '/wekona-crm/visits?embed=1',
+      title: 'Visits',
+    })
+    expect(route.beforeEnter).toBeUndefined()
+    expect(route.component?.name).toBe('CRMEmbedView')
+  })
+
+  it('rejects an unsafe embedUrl and keeps existing url/component behavior', () => {
+    const redirectRoute = buildExtensionRoute({
+      name: 'UnsafeRedirect',
+      path: '/unsafe-redirect',
+      url: '/fallback',
+      embedUrl: 'https://evil.example/x',
+    })
+    expect(redirectRoute.meta).toBeUndefined()
+    expect(redirectRoute.beforeEnter).toBeTypeOf('function')
+
+    const CustomComponent = { name: 'CustomComponent' }
+    const componentRoute = buildExtensionRoute({
+      name: 'UnsafeComponent',
+      path: '/unsafe-component',
+      embedUrl: 'javascript:alert(1)',
+      component: CustomComponent,
+    })
+    expect(componentRoute.meta).toEqual({ viewKey: 'UnsafeComponent' })
+    expect(componentRoute.component).toBe(CustomComponent)
+    expect(componentRoute.beforeEnter).toBeUndefined()
+  })
+
+  it('registers an extension route with embedUrl from window.crm_extensions', async () => {
+    window.crm_extensions = {
+      routes: [
+        {
+          name: 'WekonaOrders',
+          path: '/wekona-crm/orders',
+          embedUrl: '/wekona-crm/orders?embed=1',
+        },
+      ],
+      navigation: [{ label: '销售订单', route: 'WekonaOrders' }],
+    }
+    vi.resetModules()
+    const { default: router } = await import('@/router')
+    const route = router
+      .getRoutes()
+      .find((candidate) => candidate.name === 'WekonaOrders')
+    expect(route?.path).toBe('/wekona-crm/orders')
+    expect(route?.meta?.embedUrl).toBe('/wekona-crm/orders?embed=1')
+    expect(
+      route?.components?.default?.name ?? route?.component?.name,
+    ).toBe('CRMEmbedView')
   })
 })

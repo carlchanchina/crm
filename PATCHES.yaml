@@ -12,7 +12,7 @@ patches:
       - frontend/src/router.js
       - frontend/src/utils/navigation.js
       - frontend/tests/unit/navigation.test.js
-    why: CRM SPA 没有侧栏/命令面板与外部路由注入点，用通用 window.crm_extensions 插槽承接 L3（wekona_crm）业务页；原 visit-records-page 业务页（VisitRecords.vue、visitRecords.js 及其专属单测）已按 GOV-ADR-005 迁出公开 fork
+    why: CRM SPA 没有侧栏/命令面板与外部路由注入点，用通用 window.crm_extensions 插槽承接 L3（wekona_crm）业务页；插槽补充同源相对路径 embedUrl 主画布内嵌（保留原生侧栏、拒绝外链/外协议防 XSS）与字符串 Lucide 白名单图标映射及默认兜底；原 visit-records-page 业务页（VisitRecords.vue、visitRecords.js 及其专属单测）已按 GOV-ADR-005 迁出公开 fork
     regression_tests:
       - frontend/tests/unit/navigation.test.js
     upstream_pr: null
