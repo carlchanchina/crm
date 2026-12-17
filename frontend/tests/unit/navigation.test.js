@@ -32,6 +32,76 @@ describe('navigationItems', () => {
     expect(mobileRoutes).toContain('Leads')
   })
 
+  it('hides Call Logs when configured by label without affecting others', () => {
+    window.crm_extensions = { hiddenNavigation: ['Call Logs'] }
+    const routes = getNavigationItems().map((item) => item.route)
+    expect(routes).not.toContain('Call Logs')
+    expect(routes).toContain('Leads')
+    expect(routes).toContain('Home')
+  })
+
+  it('hides items by route name and keeps raw navigationItems unchanged', () => {
+    const rawRoutes = navigationItems.map((item) => item.route)
+    window.crm_extensions = { hiddenNavigation: ['Deals'] }
+    const desktopRoutes = getNavigationItems().map((item) => item.route)
+    const mobileRoutes = getNavigationItems({ mobile: true }).map(
+      (item) => item.route,
+    )
+    expect(desktopRoutes).not.toContain('Deals')
+    expect(mobileRoutes).not.toContain('Deals')
+    expect(desktopRoutes).toContain('Leads')
+    expect(navigationItems.map((item) => item.route)).toEqual(rawRoutes)
+  })
+
+  it('ignores empty, non-array, invalid and unknown hiddenNavigation values', () => {
+    for (const hiddenNavigation of [
+      undefined,
+      [],
+      null,
+      'Call Logs',
+      {},
+      ['', '  ', null, 42, 'Unknown'],
+    ]) {
+      delete window.crm_extensions
+      if (hiddenNavigation !== undefined) {
+        window.crm_extensions = { hiddenNavigation }
+      }
+      expect(getNavigationItems().map((item) => item.route)).toEqual(
+        navigationItems.map((item) => item.route),
+      )
+    }
+  })
+
+  it('ignores invalid entries while applying valid hiddenNavigation values', () => {
+    window.crm_extensions = {
+      hiddenNavigation: ['Call Logs', null, 42, '', '  ', 'Unknown'],
+    }
+    const routes = getNavigationItems().map((item) => item.route)
+    expect(routes).not.toContain('Call Logs')
+    expect(routes).toHaveLength(navigationItems.length - 1)
+  })
+
+  it('hides extension navigation entries by route or label', async () => {
+    for (const hiddenNavigation of [['WekonaVisits'], ['拜访记录']]) {
+      window.crm_extensions = {
+        routes: [
+          {
+            name: 'WekonaVisits',
+            path: '/wekona-crm/visits',
+            url: '/wekona-crm/visits',
+          },
+        ],
+        navigation: [{ label: '拜访记录', route: 'WekonaVisits' }],
+        hiddenNavigation,
+      }
+      vi.resetModules()
+      const nav = await import('@/utils/navigation')
+      const routes = nav.getNavigationItems().map((item) => item.route)
+      expect(routes).not.toContain('WekonaVisits')
+      expect(routes).toContain('Call Logs')
+    }
+  })
+
   it('keeps the upstream Call Logs entry without fork business pages', () => {
     const labels = navigationItems.map((item) => item.label)
     expect(labels).toContain('Call Logs')
@@ -216,8 +286,8 @@ describe('extension embedUrl', () => {
       .find((candidate) => candidate.name === 'WekonaOrders')
     expect(route?.path).toBe('/wekona-crm/orders')
     expect(route?.meta?.embedUrl).toBe('/wekona-crm/orders?embed=1')
-    expect(
-      route?.components?.default?.name ?? route?.component?.name,
-    ).toBe('CRMEmbedView')
+    expect(route?.components?.default?.name ?? route?.component?.name).toBe(
+      'CRMEmbedView',
+    )
   })
 })

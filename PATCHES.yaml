@@ -11,7 +11,7 @@ patches:
       - frontend/src/router.js
       - frontend/src/utils/navigation.js
       - frontend/tests/unit/navigation.test.js
-    why: 官方 frappe/crm v16.9.0 仍未提供侧栏/命令面板与外部路由注入点，用通用 window.crm_extensions 插槽承接 L3（wekona_crm）业务页；插槽补充同源相对路径 embedUrl 主画布内嵌（保留原生侧栏、拒绝外链/外协议防 XSS）与字符串 Lucide 白名单图标映射及默认兜底
+    why: 官方 frappe/crm v16.9.0 仍未提供侧栏/命令面板与外部路由注入点，用通用 window.crm_extensions 插槽承接 L3（wekona_crm）业务页；插槽补充同源相对路径 embedUrl 主画布内嵌（保留原生侧栏、拒绝外链/外协议防 XSS）、字符串 Lucide 白名单图标映射及默认兜底，以及 hiddenNavigation 字符串数组按 route/label 精确过滤导航入口（忽略非法元素，只隐藏入口、不删除路由与数据）
     regression_tests:
       - frontend/tests/unit/navigation.test.js
     upstream_pr: null
