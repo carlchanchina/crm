@@ -26,8 +26,17 @@ export const navigationItems = [
   { label: 'Call Logs', icon: PhoneIcon, route: 'Call Logs' },
 ]
 
+// Generic L2 extension slot (GOV-ADR-005): an L3 app can contribute sidebar
+// entries at runtime via window.crm_extensions.navigation = [{ label, icon,
+// route, keywords }]; each route is registered from window.crm_extensions.routes.
+export function getExtensionNavigationItems() {
+  return (window.crm_extensions?.navigation || []).filter(
+    (item) => item?.label && item?.route,
+  )
+}
+
 export function getNavigationItems({ mobile = false } = {}) {
-  return navigationItems.filter(
+  return [...navigationItems, ...getExtensionNavigationItems()].filter(
     (item) => router.hasRoute(item.route) && (!mobile || !item.desktopOnly),
   )
 }
