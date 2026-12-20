@@ -1,8 +1,15 @@
-import { defineComponent, h } from 'vue'
-import { createRouter, createWebHistory, START_LOCATION } from 'vue-router'
+import { defineComponent, h, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { createRouter, createWebHistory, START_LOCATION, useRoute, useRouter } from 'vue-router'
 import { usersStore } from '@/stores/users'
 import { sessionStore } from '@/stores/session'
 import { viewsStore } from '@/stores/views'
+import {
+  EMBED_BRIDGE_FLAG,
+  EMBED_MESSAGE,
+  buildEmbedSrcForRoute,
+  parseEmbedMessage,
+  routerLocationFromEmbedUrl,
+} from '@/utils/embedBridge'
 import { getLandingPage, landingRoute, viewRoute } from '@/utils/landingPage'
 
 let setupChecked = false
@@ -42,10 +49,79 @@ export function isSameOriginEmbedUrl(value) {
   }
 }
 
+function withEmbedSubpath(path) {
+  const base = String(path || '').replace(/\/+$/, '') || '/'
+  return base === '/' ? '/:embedRest(.*)*' : `${base}/:embedRest(.*)*`
+}
+
 function extensionEmbedComponent(src, title) {
   return defineComponent({
     name: 'CRMEmbedView',
     setup() {
+      const route = useRoute()
+      const router = useRouter()
+      const iframeRef = ref(null)
+      const initialSrc = buildEmbedSrcForRoute(route, src)
+      let lastReported = routerLocationFromEmbedUrl(route.fullPath)?.canonical || ''
+
+      function navigateFrame(target) {
+        const frame = iframeRef.value
+        if (!frame) return
+        try {
+          frame.contentWindow?.location.replace(target)
+        } catch {
+          frame.src = target
+        }
+      }
+
+      function onMessage(event) {
+        if (event.origin !== window.location.origin) return
+        const frameWindow = iframeRef.value?.contentWindow
+        if (!frameWindow || event.source !== frameWindow) return
+        const message = parseEmbedMessage(event.data)
+        if (!message) return
+
+        if (message.type === EMBED_MESSAGE.ROUTE) {
+          lastReported = message.canonical
+          const target = router.resolve({
+            path: message.path,
+            query: message.query,
+            hash: message.hash,
+          })
+          if (!target.matched.length || target.name === 'Invalid Page') return
+          if (target.fullPath === route.fullPath) return
+          const navigate = message.mode === 'replace' ? router.replace : router.push
+          navigate({
+            path: message.path,
+            query: message.query,
+            hash: message.hash,
+          }).catch(() => {})
+          return
+        }
+
+        if (message.type === EMBED_MESSAGE.NAVIGATE) {
+          const target = router.resolve(message.path)
+          if (!target.matched.length || target.name === 'Invalid Page') return
+          router.push(message.path).catch(() => {})
+        }
+      }
+
+      watch(
+        () => route.fullPath,
+        () => {
+          const desired = buildEmbedSrcForRoute(route, src)
+          const canonical = routerLocationFromEmbedUrl(desired)?.canonical || ''
+          if (!desired || !canonical) return
+          // Inner navigation already moved the iframe and reported its route.
+          if (canonical === lastReported) return
+          lastReported = canonical
+          navigateFrame(desired)
+        },
+      )
+
+      onMounted(() => window.addEventListener('message', onMessage))
+      onBeforeUnmount(() => window.removeEventListener('message', onMessage))
+
       return () =>
         h(
           'div',
@@ -55,7 +131,8 @@ function extensionEmbedComponent(src, title) {
           },
           [
             h('iframe', {
-              src,
+              ref: iframeRef,
+              src: initialSrc,
               title: title || 'Embedded view',
               class: 'h-full w-full flex-1 border-0',
               style: 'display:block;width:100%;height:100%;border:0',
@@ -77,7 +154,10 @@ export function buildExtensionRoute({
   const embedSrc = isSameOriginEmbedUrl(embedUrl) ? embedUrl.trim() : ''
   if (embedSrc) {
     return {
-      path,
+      // Optional trailing wildcard keeps the same route record (and sidebar
+      // highlight via meta.viewKey) for embedded sub-routes such as
+      // /wekona-crm/customers/:id.
+      path: withEmbedSubpath(path),
       name,
       component: extensionEmbedComponent(embedSrc, name),
       meta: { viewKey: name, embedUrl: embedSrc, ...meta },
@@ -101,8 +181,29 @@ const extensionRoutes = (window.crm_extensions?.routes || [])
   .filter(({ name, path }) => name && path)
   .map(buildExtensionRoute)
 
+const hasEmbedExtension = extensionRoutes.some(
+  (route) => Boolean(route.meta?.embedUrl),
+)
+if (hasEmbedExtension) {
+  window[EMBED_BRIDGE_FLAG] = 1
+}
+// Fallback so inner routes without a dedicated sidebar entry (for example
+// /wekona-crm/settings) still render in the embedded canvas instead of the
+// CRM Invalid Page screen.
+const embedFallbackRoutes = hasEmbedExtension
+  ? [
+      {
+        path: '/wekona-crm/:embedRest(.*)*',
+        name: 'WekonaEmbedFallback',
+        component: extensionEmbedComponent('', 'Embedded view'),
+        meta: { viewKey: null, embedUrl: '' },
+      },
+    ]
+  : []
+
 const routes = [
   ...extensionRoutes,
+  ...embedFallbackRoutes,
   {
     path: '/',
     name: 'Home',
