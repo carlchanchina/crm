@@ -22,6 +22,11 @@ def should_push_to_erpnext() -> bool:
 	return bool(settings.sync_products)
 
 
+def crm_owns_product_creation() -> bool:
+	"""Wekona CRM owns the product master; native CRM must create CRM Products in place."""
+	return "wekona_crm" in frappe.get_installed_apps()
+
+
 def in_cascade() -> bool:
 	return bool(frappe.flags.get(CASCADE_FLAG))
 

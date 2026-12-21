@@ -4,16 +4,20 @@
 frappe.ui.form.on("CRM Product", {
   onload: function (frm) {
     if (!frm.is_new()) return;
-    frappe.db
-      .get_single_value("ERPNext CRM Settings", "enabled")
-      .then((enabled) => {
-        if (!enabled) return;
-        frappe.show_alert({
-          message: __("Create products as Items in ERPNext"),
-          indicator: "blue",
-        });
-        frappe.set_route("Form", "Item", "new");
+    Promise.all([
+      frappe.db.get_single_value("ERPNext CRM Settings", "enabled"),
+      frappe.call({
+        method:
+          "crm.fcrm.doctype.crm_product.crm_product.products_owned_by_crm",
+      }),
+    ]).then(([enabled, result]) => {
+      if (!enabled || result?.message) return;
+      frappe.show_alert({
+        message: __("Create products as Items in ERPNext"),
+        indicator: "blue",
       });
+      frappe.set_route("Form", "Item", "new");
+    });
   },
   product_code: function (frm) {
     if (!frm.doc.product_name)

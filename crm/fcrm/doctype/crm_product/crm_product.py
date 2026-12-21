@@ -8,6 +8,7 @@ from frappe.model.document import Document
 from crm.fcrm.doctype.crm_product.sync_utils import payload_differs
 from crm.integrations.erpnext.utils import (
 	cascade_rename,
+	crm_owns_product_creation,
 	in_cascade,
 	should_push_to_erpnext,
 	validate_rename_conflict,
@@ -36,6 +37,8 @@ class CRMProduct(Document):
 
 	def before_insert(self):
 		if self.flags.get("ignore_erpnext_sync"):
+			return
+		if crm_owns_product_creation():
 			return
 		if should_push_to_erpnext():
 			frappe.throw(
@@ -83,6 +86,12 @@ class CRMProduct(Document):
 					"Remove the reference or delete the Item in ERPNext first."
 				).format(self.erpnext_item_code)
 			)
+
+
+@frappe.whitelist()
+def products_owned_by_crm():
+	"""True when Wekona CRM owns product creation, so native CRM stays in place."""
+	return bool(crm_owns_product_creation())
 
 
 def _push_to_item(doc):
