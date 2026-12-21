@@ -29,5 +29,9 @@ const Layout = computed(() => layoutFor(window.innerWidth))
 
 setConfig('systemTimezone', window.timezone?.system || null)
 setConfig('localTimezone', window.timezone?.user || null)
-setConfig('translatedMessages', window.translated_messages || {})
+const translatedMessages = window.translated_messages || {}
+setConfig('translatedMessages', translatedMessages)
+// Insights islands mounted inside the CRM shell read window.translatedMessages
+// directly; keep it pointed at the boot catalog the CRM shell already loaded.
+window.translatedMessages = translatedMessages
 </script>

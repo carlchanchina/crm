@@ -748,6 +748,11 @@ def get_crm_form_script():
 	return """class CRMDeal {
 	onLoad() {
 		if (this.doc.__newDocument) return
+		const extension = window.crm_extensions && window.crm_extensions.deal
+		if (extension && extension.quotations) {
+			this.doc.trigger('setActions')
+			return
+		}
 		call(
 			"frappe.client.get_single_value",
 			{
@@ -759,6 +764,11 @@ def get_crm_form_script():
 		})
 	}
 	setActions() {
+		const extension = window.crm_extensions && window.crm_extensions.deal
+		if (extension && extension.quotations) {
+			this.setExtensionActions(extension.quotations)
+			return
+		}
 		// Create Quotation button, only for users who can create ERPNext Quotations
 		call("crm.fcrm.doctype.erpnext_crm_settings.erpnext_crm_settings.can_create_quotations").then((canCreate) => {
 			if (!canCreate) return
@@ -797,6 +807,35 @@ def get_crm_form_script():
 		}).catch((e) => {
 			toast.error(e.messages[0] || "Error while fetching customer link from ERPNext. Check error log in ERPNext for more details");
 		});
+	}
+	setExtensionActions(quotations) {
+		if (quotations.canCreateMethod) {
+			call(quotations.canCreateMethod, { crm_deal: this.doc.name }).then((canCreate) => {
+				if (!canCreate) return
+				this.actions.push({
+					label: __("Create Quotation"),
+					onClick: () => {
+						const query = { new: '1', deal_id: this.doc.name }
+						if (this.doc.organization) query.customer_id = this.doc.organization
+						this.router.push({
+							path: quotations.createPath || '/wekona-crm/quotations',
+							query
+						})
+					}
+				})
+			}).catch((e) => {
+				toast.error((e && e.messages && e.messages[0]) || "Error while loading quotation actions");
+			})
+		}
+		if (quotations.customerPath && this.doc.organization) {
+			const base = String(quotations.customerPath).replace(/\\/+$/, '')
+			this.actions.push({
+				label: __("View Customer"),
+				onClick: () => {
+					this.router.push({ path: base + '/' + encodeURIComponent(this.doc.organization) })
+				}
+			})
+		}
 	}
 }
 """

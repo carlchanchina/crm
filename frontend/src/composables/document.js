@@ -8,11 +8,12 @@ export const createDocumentCallback = ref(null)
 
 async function shouldCreateProductInERPNext() {
   try {
-    const [enabled, syncProducts] = await Promise.all([
+    const [enabled, syncProducts, crmOwned] = await Promise.all([
       getERPNextSetting('enabled'),
       getERPNextSetting('sync_products'),
+      call('crm.fcrm.doctype.crm_product.crm_product.products_owned_by_crm'),
     ])
-    return !!enabled && !!syncProducts
+    return !!enabled && !!syncProducts && !crmOwned
   } catch {
     return false
   }

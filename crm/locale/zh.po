@@ -8083,6 +8083,10 @@ msgstr ""
 msgid "View Contact"
 msgstr ""
 
+#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:803
+msgid "View Customer"
+msgstr "客户全景"
+
 #: frontend/src/components/Controls/GeolocationControl.vue:50
 msgid "View Location"
 msgstr ""
@@ -8926,3 +8930,64 @@ msgstr "⚠️ 父字段{0}中未找到数据"
 msgid "⚠️ No row found for idx: {0} in parent field: {1}"
 msgstr "⚠️ 在父字段{1}中未找到索引{0}对应的行"
 
+
+#: embedded Insights dashboard controls
+msgid "within"
+msgstr "为"
+
+msgid "Last {0}"
+msgstr "最近 {0}"
+
+msgid "Next {0}"
+msgstr "接下来 {0}"
+
+msgid "(include current)"
+msgstr "（含当前）"
+
+msgid "vs previous {0}"
+msgstr "较前 {0}"
+
+msgid "vs previous {0} {1}"
+msgstr "较前 {0} {1}"
+
+msgid "This {0} to date"
+msgstr "本{0}至今"
+
+msgid "This {0}"
+msgstr "本{0}"
+
+msgid "Include today"
+msgstr "含今天"
+
+msgid "Include this {0}"
+msgstr "含本{0}"
+
+msgid "month"
+msgstr "月"
+
+msgid "months"
+msgstr "个月"
+
+msgid "quarter"
+msgstr "季度"
+
+msgid "quarters"
+msgstr "季度"
+
+msgid "year"
+msgstr "年"
+
+msgid "years"
+msgstr "年"
+
+msgid "fiscal year"
+msgstr "财年"
+
+msgid "fiscal years"
+msgstr "财年"
+
+msgid "fiscal quarter"
+msgstr "财季"
+
+msgid "fiscal quarters"
+msgstr "财季"

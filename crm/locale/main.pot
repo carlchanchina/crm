@@ -12371,6 +12371,10 @@ msgstr ""
 msgid "View Contact"
 msgstr ""
 
+#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:803
+msgid "View Customer"
+msgstr ""
+
 #: frontend/src/components/Controls/GeolocationControl.vue:50
 msgid "View Location"
 msgstr ""
