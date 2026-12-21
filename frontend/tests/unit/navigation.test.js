@@ -352,18 +352,22 @@ describe('embed bridge protocol', () => {
       ),
     ).toBe('/wekona-crm/customers/abc?tab=deals&embed=1')
     expect(
-      buildEmbedSrcForRoute({ fullPath: '/not-wekona/abc' }, '/wekona-crm/x?embed=1', origin),
+      buildEmbedSrcForRoute(
+        { fullPath: '/not-wekona/abc' },
+        '/wekona-crm/x?embed=1',
+        origin,
+      ),
     ).toBe('/wekona-crm/x?embed=1')
   })
 
   it('normalizes same-origin extension route messages and rejects unsafe input', () => {
-    expect(normalizeEmbedRouteUrl('/wekona-crm/customers/abc?embed=1', origin)).toBe(
-      '/wekona-crm/customers/abc?embed=1',
-    )
+    expect(
+      normalizeEmbedRouteUrl('/wekona-crm/customers/abc?embed=1', origin),
+    ).toBe('/wekona-crm/customers/abc?embed=1')
     for (const value of [
       'https://evil.example/wekona-crm/customers',
       '//evil.example/wekona-crm/customers',
-      '/\evil/wekona-crm',
+      '/evil/wekona-crm',
       '/other-app/customers',
       '',
       null,
@@ -377,7 +381,9 @@ describe('embed bridge protocol', () => {
     )
     expect(location.path).toBe('/wekona-crm/customers/abc')
     expect(location.query).toEqual({ tab: ['deals', 'notes'] })
-    expect(location.canonical).toBe('/wekona-crm/customers/abc?tab=deals&tab=notes')
+    expect(location.canonical).toBe(
+      '/wekona-crm/customers/abc?tab=deals&tab=notes',
+    )
   })
 
   it('parses route and outer CRM navigation messages', () => {
@@ -407,10 +413,16 @@ describe('embed bridge protocol', () => {
     })
     expect(parseEmbedMessage({ type: 'unknown' }, origin)).toBeNull()
     expect(
-      parseEmbedMessage({ type: EMBED_MESSAGE.NAVIGATE, path: '/wekona-crm/x' }, origin),
+      parseEmbedMessage(
+        { type: EMBED_MESSAGE.NAVIGATE, path: '/wekona-crm/x' },
+        origin,
+      ),
     ).toBeNull()
     expect(
-      parseEmbedMessage({ type: EMBED_MESSAGE.NAVIGATE, path: '//evil.example' }, origin),
+      parseEmbedMessage(
+        { type: EMBED_MESSAGE.NAVIGATE, path: '//evil.example' },
+        origin,
+      ),
     ).toBeNull()
     expect(normalizeCrmNavigatePath('/organizations/Acme', origin)).toBe(
       '/organizations/Acme',

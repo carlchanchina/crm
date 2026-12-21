@@ -1,5 +1,11 @@
 import { defineComponent, h, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { createRouter, createWebHistory, START_LOCATION, useRoute, useRouter } from 'vue-router'
+import {
+  createRouter,
+  createWebHistory,
+  START_LOCATION,
+  useRoute,
+  useRouter,
+} from 'vue-router'
 import { usersStore } from '@/stores/users'
 import { sessionStore } from '@/stores/session'
 import { viewsStore } from '@/stores/views'
@@ -62,7 +68,8 @@ function extensionEmbedComponent(src, title) {
       const router = useRouter()
       const iframeRef = ref(null)
       const initialSrc = buildEmbedSrcForRoute(route, src)
-      let lastReported = routerLocationFromEmbedUrl(route.fullPath)?.canonical || ''
+      let lastReported =
+        routerLocationFromEmbedUrl(route.fullPath)?.canonical || ''
 
       function navigateFrame(target) {
         const frame = iframeRef.value
@@ -90,7 +97,8 @@ function extensionEmbedComponent(src, title) {
           })
           if (!target.matched.length || target.name === 'Invalid Page') return
           if (target.fullPath === route.fullPath) return
-          const navigate = message.mode === 'replace' ? router.replace : router.push
+          const navigate =
+            message.mode === 'replace' ? router.replace : router.push
           navigate({
             path: message.path,
             query: message.query,
@@ -181,8 +189,8 @@ const extensionRoutes = (window.crm_extensions?.routes || [])
   .filter(({ name, path }) => name && path)
   .map(buildExtensionRoute)
 
-const hasEmbedExtension = extensionRoutes.some(
-  (route) => Boolean(route.meta?.embedUrl),
+const hasEmbedExtension = extensionRoutes.some((route) =>
+  Boolean(route.meta?.embedUrl),
 )
 if (hasEmbedExtension) {
   window[EMBED_BRIDGE_FLAG] = 1

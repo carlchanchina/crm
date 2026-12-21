@@ -44,7 +44,10 @@ export function normalizeEmbedRouteUrl(value, origin = window.location.origin) {
   return parsed.pathname + parsed.search + parsed.hash
 }
 
-export function routerLocationFromEmbedUrl(value, origin = window.location.origin) {
+export function routerLocationFromEmbedUrl(
+  value,
+  origin = window.location.origin,
+) {
   const normalized = normalizeEmbedRouteUrl(value, origin)
   if (!normalized) return null
   const parsed = new URL(normalized, origin)
@@ -52,7 +55,9 @@ export function routerLocationFromEmbedUrl(value, origin = window.location.origi
   for (const [key, entry] of parsed.searchParams.entries()) {
     if (key === 'embed') continue
     if (key in query) {
-      query[key] = Array.isArray(query[key]) ? [...query[key], entry] : [query[key], entry]
+      query[key] = Array.isArray(query[key])
+        ? [...query[key], entry]
+        : [query[key], entry]
     } else {
       query[key] = entry
     }
@@ -68,8 +73,10 @@ export function routerLocationFromEmbedUrl(value, origin = window.location.origi
 function buildQueryString(query) {
   const params = new URLSearchParams()
   for (const [key, value] of Object.entries(query || {})) {
-    if (Array.isArray(value)) value.forEach((item) => params.append(key, String(item)))
-    else if (value !== undefined && value !== null) params.set(key, String(value))
+    if (Array.isArray(value))
+      value.forEach((item) => params.append(key, String(item)))
+    else if (value !== undefined && value !== null)
+      params.set(key, String(value))
   }
   const search = params.toString()
   return search ? `?${search}` : ''
@@ -77,7 +84,11 @@ function buildQueryString(query) {
 
 // Outer shell route -> iframe src. Keeps the inner path/query/hash and
 // force-enables embed=1 so the embedded SPA hides its own chrome.
-export function buildEmbedSrcForRoute(route, fallbackSrc = '', origin = window.location.origin) {
+export function buildEmbedSrcForRoute(
+  route,
+  fallbackSrc = '',
+  origin = window.location.origin,
+) {
   const fullPath =
     typeof route?.fullPath === 'string'
       ? route.fullPath
@@ -95,7 +106,10 @@ export function buildEmbedSrcForRoute(route, fallbackSrc = '', origin = window.l
   return normalizeEmbedRouteUrl(fallbackSrc, origin)
 }
 
-export function normalizeCrmNavigatePath(value, origin = window.location.origin) {
+export function normalizeCrmNavigatePath(
+  value,
+  origin = window.location.origin,
+) {
   if (!origin) return ''
   const trimmed = typeof value === 'string' ? value.trim() : ''
   const parsed = parseRelativeUrl(trimmed, origin)
