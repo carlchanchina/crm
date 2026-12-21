@@ -2,6 +2,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { buildExtensionRoute, isSameOriginEmbedUrl } from '@/router'
 import {
+  EMBED_BRIDGE_FLAG,
+  EMBED_MESSAGE,
+  buildEmbedSrcForRoute,
+  normalizeCrmNavigatePath,
+  normalizeEmbedRouteUrl,
+  parseEmbedMessage,
+  routerLocationFromEmbedUrl,
+} from '@/utils/embedBridge'
+import {
   DEFAULT_EXTENSION_ICON,
   DEFAULT_EXTENSION_ICON_NAME,
   EXTENSION_ICON_MAP,
@@ -284,10 +293,139 @@ describe('extension embedUrl', () => {
     const route = router
       .getRoutes()
       .find((candidate) => candidate.name === 'WekonaOrders')
-    expect(route?.path).toBe('/wekona-crm/orders')
+    expect(route?.path).toBe('/wekona-crm/orders/:embedRest(.*)*')
     expect(route?.meta?.embedUrl).toBe('/wekona-crm/orders?embed=1')
     expect(route?.components?.default?.name ?? route?.component?.name).toBe(
       'CRMEmbedView',
+    )
+    expect(window[EMBED_BRIDGE_FLAG]).toBe(1)
+
+    // Exact menu path and embedded sub-routes keep the same route record so
+    // the sidebar highlight stays on WekonaOrders.
+    expect(router.resolve('/wekona-crm/orders').name).toBe('WekonaOrders')
+    const nested = router.resolve('/wekona-crm/orders/abc?tab=items')
+    expect(nested.name).toBe('WekonaOrders')
+    expect(nested.params.embedRest).toEqual(['abc'])
+    expect(nested.query.tab).toBe('items')
+  })
+
+  it('matches embedded sub-routes on their owning extension route instead of the fallback', async () => {
+    window.crm_extensions = {
+      routes: [
+        {
+          name: 'WekonaCustomers',
+          path: '/wekona-crm/customers',
+          embedUrl: '/wekona-crm/customers?embed=1',
+        },
+        {
+          name: 'WekonaQuotations',
+          path: '/wekona-crm/quotations',
+          embedUrl: '/wekona-crm/quotations?embed=1',
+        },
+      ],
+      navigation: [{ label: '客户 360', route: 'WekonaCustomers' }],
+    }
+    vi.resetModules()
+    const { default: router } = await import('@/router')
+    expect(router.resolve('/wekona-crm/customers/abc').name).toBe(
+      'WekonaCustomers',
+    )
+    expect(router.resolve('/wekona-crm/quotations').name).toBe(
+      'WekonaQuotations',
+    )
+    // Inner pages without a sidebar entry still render in the embedded canvas.
+    const fallback = router.resolve('/wekona-crm/settings')
+    expect(fallback.name).toBe('WekonaEmbedFallback')
+    expect(fallback.meta.embedUrl).toBe('')
+  })
+})
+
+describe('embed bridge protocol', () => {
+  const origin = 'http://localhost:8000'
+
+  it('builds canonical iframe src from outer route and force-enables embed=1', () => {
+    expect(
+      buildEmbedSrcForRoute(
+        { fullPath: '/wekona-crm/customers/abc?tab=deals&embed=0' },
+        '/wekona-crm/customers?embed=1',
+        origin,
+      ),
+    ).toBe('/wekona-crm/customers/abc?tab=deals&embed=1')
+    expect(
+      buildEmbedSrcForRoute(
+        { fullPath: '/not-wekona/abc' },
+        '/wekona-crm/x?embed=1',
+        origin,
+      ),
+    ).toBe('/wekona-crm/x?embed=1')
+  })
+
+  it('normalizes same-origin extension route messages and rejects unsafe input', () => {
+    expect(
+      normalizeEmbedRouteUrl('/wekona-crm/customers/abc?embed=1', origin),
+    ).toBe('/wekona-crm/customers/abc?embed=1')
+    for (const value of [
+      'https://evil.example/wekona-crm/customers',
+      '//evil.example/wekona-crm/customers',
+      '/evil/wekona-crm',
+      '/other-app/customers',
+      '',
+      null,
+      42,
+    ]) {
+      expect(normalizeEmbedRouteUrl(value, origin)).toBe('')
+    }
+    const location = routerLocationFromEmbedUrl(
+      '/wekona-crm/customers/abc?embed=1&tab=deals&tab=notes',
+      origin,
+    )
+    expect(location.path).toBe('/wekona-crm/customers/abc')
+    expect(location.query).toEqual({ tab: ['deals', 'notes'] })
+    expect(location.canonical).toBe(
+      '/wekona-crm/customers/abc?tab=deals&tab=notes',
+    )
+  })
+
+  it('parses route and outer CRM navigation messages', () => {
+    expect(
+      parseEmbedMessage(
+        {
+          type: EMBED_MESSAGE.ROUTE,
+          url: '/wekona-crm/quotations?customer_id=C1&embed=1',
+          mode: 'push',
+        },
+        origin,
+      ),
+    ).toMatchObject({
+      type: EMBED_MESSAGE.ROUTE,
+      path: '/wekona-crm/quotations',
+      query: { customer_id: 'C1' },
+      mode: 'push',
+    })
+    expect(
+      parseEmbedMessage(
+        { type: EMBED_MESSAGE.NAVIGATE, path: '/organizations/Acme%20Corp' },
+        origin,
+      ),
+    ).toEqual({
+      type: EMBED_MESSAGE.NAVIGATE,
+      path: '/organizations/Acme%20Corp',
+    })
+    expect(parseEmbedMessage({ type: 'unknown' }, origin)).toBeNull()
+    expect(
+      parseEmbedMessage(
+        { type: EMBED_MESSAGE.NAVIGATE, path: '/wekona-crm/x' },
+        origin,
+      ),
+    ).toBeNull()
+    expect(
+      parseEmbedMessage(
+        { type: EMBED_MESSAGE.NAVIGATE, path: '//evil.example' },
+        origin,
+      ),
+    ).toBeNull()
+    expect(normalizeCrmNavigatePath('/organizations/Acme', origin)).toBe(
+      '/organizations/Acme',
     )
   })
 })
